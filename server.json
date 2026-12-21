@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.r0computer/r0-mcp",
+  "title": "r0",
+  "description": "Ask open AI models in verified hardware. Checks and encryption run on your machine, with receipts.",
+  "websiteUrl": "https://docs.r0.computer/mcp.html",
+  "repository": { "url": "https://github.com/r0computer/r0-mcp", "source": "github" },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@r0computer/mcp",
+      "version": "0.1.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        { "name": "R0_PRIVATE_KEY_FILE", "description": "File with the key of a Base Sepolia test wallet that buys credits with test USDC. Leave empty for the free tier.", "format": "filepath", "isRequired": false },
+        { "name": "R0_CREDITS_FILE", "description": "File with unspent credits. Without a wallet key only these are spent.", "format": "filepath", "isRequired": false },
+        { "name": "R0_STRICT", "description": "1: refuse when a check only warns, too.", "format": "string", "isRequired": false },
+        { "name": "R0_RECEIPTS_DIR", "description": "Folder to save receipts in. They contain the conversation.", "format": "filepath", "isRequired": false }
+      ]
+    }
+  ]
+}
