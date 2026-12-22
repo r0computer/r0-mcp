@@ -69,7 +69,7 @@ export function createServer({ r0, version, receipts = receiptBook(), model: pre
       messages: [...(a.system?.trim() ? [{ role: 'system', content: a.system }] : []), { role: 'user', content: a.prompt }],
     }, { signal });
     const { verification: v, receipt } = res.r0;
-    const c = res.choices[0], out = [c.message.content || '(The model returned no text.)'];
+    const c = res.choices[0], out = [c.message.content?.trim() || '(The model returned no text.)']; // a thinking model's text can start with blank lines
     let saved = '';
     if (receipt) { try { const f = receipts.put(receipt); if (f) saved = ` Saved to ${f}.`; } catch { saved = ' It could not be saved to R0_RECEIPTS_DIR.'; } }
     out.push([
@@ -99,7 +99,7 @@ export function createServer({ r0, version, receipts = receiptBook(), model: pre
 
   tool('check_receipt', {
     title: 'Check a receipt',
-    description: 'Checks an r0 receipt on this computer: r0\'s signatures (classic and post-quantum), the enclave\'s signature, that the conversation matches, and its record on Base Sepolia. A new receipt is recorded onchain about once an hour, so that one check may still be open.',
+    description: 'Checks an r0 receipt on this computer: r0\'s signatures (classic and post-quantum), the enclave\'s signature, that the conversation matches, and its record on Base (Base Sepolia for receipts recorded until 2026-12-21). A new receipt is recorded onchain about once an hour, so that one check may still be open.',
     inputSchema: z.object({ receipt: z.union([z.string().min(1).max(4_000_000), z.record(z.string(), z.unknown())]).describe('The receipt\'s hash (0x...) if it came from ask, or the whole receipt as JSON.') }),
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async ({ receipt }) => {

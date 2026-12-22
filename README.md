@@ -41,7 +41,7 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 
 **Claude Code.** `claude mcp add r0 -- npx -y @r0computer/mcp`
 
-`npx` takes the newest version each time it has none stored. To stay on one version, write `@r0computer/mcp@0.1.1`.
+`npx` takes the newest version each time it has none stored. To stay on one version, write `@r0computer/mcp@0.1.2`.
 
 ## Tools
 
@@ -49,7 +49,7 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 |---|---|
 | `ask` | Sends `prompt` (and `system`, if given) to a `model`; the cheapest one if left out. Returns the answer, the state of the enclave check and the receipt's hash. `full_receipt: true` returns the whole receipt too. |
 | `list_models` | The models r0 offers, with price and context size. With `model`: a fresh check of that enclave on your computer, every result listed. Free, sends no text. |
-| `check_receipt` | Checks a receipt, by its hash or its JSON: signatures, conversation, and the record on Base Sepolia. |
+| `check_receipt` | Checks a receipt, by its hash or its JSON: signatures, conversation, and the record on Base (Base Sepolia for receipts anchored until 2026-12-21). |
 
 The model sees only what is in the call: no earlier messages and no files.
 
