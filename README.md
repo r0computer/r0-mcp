@@ -62,6 +62,7 @@ Environment variables, in an `"env": { ... }` block next to `"args"`:
 | `R0_PRIVATE_KEY_FILE` | A file with the private key of a Base Sepolia **test** wallet that holds test USDC. It buys 100 credits when they run out. |
 | `R0_PRIVATE_KEY` | The key itself. The file is better: client settings are often synced or shared. |
 | `R0_CREDITS` | Credits you already have, separated by commas. Each is taken in once. Nothing is ever bought. |
+| `R0_CODE` | A credit code from r0 (`r0c-...`), claimed once into `R0_CREDITS_FILE`; the credits are ordinary blind credits r0 cannot link to the code. |
 | `R0_CREDITS_FILE` | Where unspent credits are kept (default `~/.r0/mcp-credits.json`). Without a wallet key, only these are spent. |
 | `R0_MODEL` | The model `ask` uses when none is named. |
 | `R0_STRICT` | `1`: refuse when a check only warns, too. |

@@ -1,25 +1,48 @@
 {
   "name": "@r0computer/mcp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "mcpName": "io.github.r0computer/r0-mcp",
   "description": "MCP server that asks open AI models in verified hardware. Checks the enclave and encrypts on your machine; answers come with signed receipts.",
   "type": "module",
-  "bin": { "r0-mcp": "bin/r0-mcp.mjs" },
-  "exports": { ".": "./src/server.mjs" },
-  "files": ["bin", "src"],
-  "engines": { "node": ">=22" },
+  "bin": {
+    "r0-mcp": "bin/r0-mcp.mjs"
+  },
+  "exports": {
+    ".": "./src/server.mjs"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
-    "@r0computer/sdk": "0.3.4",
+    "@r0computer/sdk": "0.3.18",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.6.0"
   },
   "license": "Apache-2.0",
-  "keywords": ["mcp", "mcp-server", "confidential-computing", "tee", "attestation", "llm", "privacy", "x402"],
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "confidential-computing",
+    "tee",
+    "attestation",
+    "llm",
+    "privacy",
+    "x402"
+  ],
   "author": "r0 <dev@r0.computer>",
   "homepage": "https://docs.r0.computer/mcp.html",
-  "repository": { "type": "git", "url": "git+https://github.com/r0computer/r0-mcp.git" },
-  "publishConfig": { "access": "public" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/r0computer/r0-mcp.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

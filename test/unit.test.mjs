@@ -24,6 +24,13 @@ test('settings: free by default, one way to pay, blank and placeholder values ar
   assert.deepEqual(readConfig({ R0_STRIKT: '1' }).notes, ['unknown setting R0_STRIKT ignored']);
   for (const c of [{}, { R0_PRIVATE_KEY: KEY }, { R0_CREDITS_FILE: '/tmp/x' }]) new R0(readConfig(c).client); // the client accepts them
 });
+test('settings: R0_CODE claims a credit code into the credits file; a malformed code is refused without repeating it', () => {
+  const c = readConfig({ R0_CODE: 'r0c-ABCDEFGHJKMNPQRSTVWXYZ2345' });
+  assert.equal(c.client.code, 'r0c-ABCDEFGHJKMNPQRSTVWXYZ2345'); assert.match(c.client.creditsFile, /mcp-credits\.json$/); assert.match(c.how, /code/);
+  new R0(c.client);
+  assert.throws(() => readConfig({ R0_CODE: 'r0c-ABCDEFGHJKMNPQRSTVWXYZ2345', R0_PRIVATE_KEY: KEY }), /only one/);
+  assert.throws(() => readConfig({ R0_CODE: 'SECRETVALUE' }), (e) => e instanceof ConfigError && !e.message.includes('SECRET'));
+});
 test('settings: a wrong key is never repeated; an open key file is pointed out', () => {
   assert.throws(() => readConfig({ R0_PRIVATE_KEY: 'SECRETVALUE' }), (e) => e instanceof ConfigError && !e.message.includes('SECRET'));
   const f = path.join(tmp(), 'k'); fs.writeFileSync(f, KEY + '\n'); fs.chmodSync(f, 0o644);

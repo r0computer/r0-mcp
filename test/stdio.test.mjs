@@ -3,6 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
@@ -24,6 +27,14 @@ test('starts, answers, and its receipt checks out', { skip: !api, timeout: 60_00
   assert.match(r.text, /PASS/); assert.ok(!/FAIL/.test(r.text), r.text);
   console.log(v.text + '\n---\n' + a.text + '\n---\n' + r.text + '\n---\n' + s.err());
   const bad = await s.call('ask', { prompt: 'x', model: 'no/such' }); assert.equal(bad.isError, true); console.log(bad.text);
+});
+// R0_TEST_CODE: a credit code made for this run (tools/make-code.sh on the r0 server); claimed once into a new file
+test('a credit code pays (R0_CODE)', { skip: !api || !process.env.R0_TEST_CODE, timeout: 60_000 }, async (ctx) => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r0-mcp-code-')), 'credits.json');
+  const s = await start(ctx, { R0_API: api, R0_CODE: process.env.R0_TEST_CODE, R0_CREDITS_FILE: file });
+  const a = await s.call('ask', { prompt: 'Say hello' }); assert.ok(!a.isError, a.text + s.err());
+  assert.ok(JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'))).length > 50, 'the rest of the credits are kept in the file');
+  assert.ok(!s.err().includes(process.env.R0_TEST_CODE.slice(4, 12)), 'the code is never printed');
 });
 test('r0 not reachable: the server starts and each tool says so', { timeout: 30_000 }, async (ctx) => {
   const s = await start(ctx, { R0_API: 'http://127.0.0.1:9' });

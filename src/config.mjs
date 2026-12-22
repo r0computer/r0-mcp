@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 export class ConfigError extends Error {}
-const PAY = ['R0_PRIVATE_KEY_FILE', 'R0_PRIVATE_KEY', 'R0_CREDITS', 'R0_CREDITS_FILE'];
+const PAY = ['R0_PRIVATE_KEY_FILE', 'R0_PRIVATE_KEY', 'R0_CODE', 'R0_CREDITS', 'R0_CREDITS_FILE'];
 const KNOWN = new Set([...PAY, 'R0_STRICT', 'R0_RECEIPTS_DIR', 'R0_RELAY_URL', 'R0_RPC', 'R0_API', 'R0_MODEL']);
 const home = (p) => (p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
 
@@ -13,8 +13,8 @@ export function readConfig(env = process.env) {
   // MCP clients pass a setting that was left blank as an empty text, or as the placeholder itself.
   const get = (k) => { const v = env[k]?.trim(); return v && !/^\$\{.*\}$/.test(v) ? v : undefined; };
   const notes = Object.keys(env).filter((k) => /^R0_/.test(k) && !KNOWN.has(k)).map((k) => `unknown setting ${k} ignored`);
-  const keyFile = get('R0_PRIVATE_KEY_FILE'), keyText = get('R0_PRIVATE_KEY'), credits = get('R0_CREDITS'), creditsFile = get('R0_CREDITS_FILE');
-  if ([keyFile, keyText, credits].filter(Boolean).length > 1) throw new ConfigError('set only one of R0_PRIVATE_KEY_FILE, R0_PRIVATE_KEY and R0_CREDITS');
+  const keyFile = get('R0_PRIVATE_KEY_FILE'), keyText = get('R0_PRIVATE_KEY'), credits = get('R0_CREDITS'), creditsFile = get('R0_CREDITS_FILE'), code = get('R0_CODE');
+  if ([keyFile, keyText, credits, code].filter(Boolean).length > 1) throw new ConfigError('set only one of R0_PRIVATE_KEY_FILE, R0_PRIVATE_KEY, R0_CODE and R0_CREDITS');
   const client = {};
   let how;
   if (keyFile || keyText) {
@@ -27,6 +27,10 @@ export function readConfig(env = process.env) {
     if (!/^(0x)?[0-9a-fA-F]{64}$/.test(k)) throw new ConfigError('the wallet key must be 64 hex characters, with or without 0x (a Base Sepolia test wallet)');
     client.privateKey = k.startsWith('0x') ? k : '0x' + k;
     how = 'credits bought with test USDC on Base Sepolia';
+  } else if (code) {
+    if (!/^\s*r0c[-\s]*([a-z2-7][-\s]*){26}$/i.test(code)) throw new ConfigError('R0_CODE must be a credit code from r0: r0c- and 26 letters and digits');
+    client.code = code;
+    how = 'credits from your code (claimed once, then kept in the credits file)';
   } else if (credits) {
     client.credits = credits.split(/[\s,]+/).filter(Boolean);
     how = 'the credits in R0_CREDITS';
