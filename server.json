@@ -5,12 +5,12 @@
   "description": "Ask open AI models in verified hardware. Checks and encryption run on your machine, with receipts.",
   "websiteUrl": "https://docs.r0.computer/mcp.html",
   "repository": { "url": "https://github.com/r0computer/r0-mcp", "source": "github" },
-  "version": "0.1.4",
+  "version": "0.1.5",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@r0computer/mcp",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "R0_PRIVATE_KEY_FILE", "description": "File with the key of a Base Sepolia test wallet that buys credits with test USDC. Leave empty for the free tier.", "format": "filepath", "isRequired": false },
