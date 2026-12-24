@@ -1,6 +1,6 @@
 {
   "name": "@r0computer/mcp",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "mcpName": "io.github.r0computer/r0-mcp",
   "description": "MCP server that asks open AI models in verified hardware. Checks the enclave and encrypts on your machine; answers come with signed receipts.",
   "type": "module",
@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
-    "@r0computer/sdk": "0.3.39",
+    "@r0computer/sdk": "0.3.40",
     "zod": "4.6.7"
   },
   "devDependencies": {
