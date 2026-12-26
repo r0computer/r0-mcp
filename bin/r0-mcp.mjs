@@ -10,10 +10,10 @@ if (Number(process.versions.node.split('.')[0]) < 22) { say(`Node.js 22 or newer
 const [{ R0 }, { serveStdio }, { createServer, receiptBook }, { readConfig, ConfigError }] = await Promise.all([
   import('@r0computer/sdk'), import('@modelcontextprotocol/server/stdio'), import('../src/server.mjs'), import('../src/config.mjs')]);
 try {
-  const { client, how, notes, receiptsDir, model } = readConfig();
+  const { client, how, notes, receiptsDir, model, maxUsd } = readConfig();
   const r0 = new R0(client), receipts = receiptBook(receiptsDir);
   for (const n of notes) say(n);
-  serveStdio(() => createServer({ r0, version, receipts, model, log: say }), { onerror: (e) => say(`protocol: ${e.message}`) });
+  serveStdio(() => createServer({ r0, version, receipts, model, log: say, paid: client.privateKey ? (client.network === 'base' ? 'main' : 'test') : false, maxUsd }), { onerror: (e) => say(`protocol: ${e.message}`) });
   say(`ready (${how})`);
 } catch (e) {
   say(e instanceof ConfigError ? e.message : `could not start: ${e.message}`);

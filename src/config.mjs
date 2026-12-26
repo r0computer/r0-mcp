@@ -5,7 +5,7 @@ import path from 'node:path';
 
 export class ConfigError extends Error {}
 const PAY = ['R0_PRIVATE_KEY_FILE', 'R0_PRIVATE_KEY', 'R0_CODE', 'R0_CREDITS', 'R0_CREDITS_FILE'];
-const KNOWN = new Set([...PAY, 'R0_STRICT', 'R0_RECEIPTS_DIR', 'R0_RELAY_URL', 'R0_RPC', 'R0_API', 'R0_MODEL']);
+const KNOWN = new Set([...PAY, 'R0_STRICT', 'R0_RECEIPTS_DIR', 'R0_RELAY_URL', 'R0_RPC', 'R0_API', 'R0_MODEL', 'R0_NETWORK', 'R0_MAX_USD_PER_DAY']);
 const home = (p) => (p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
 
 /** Reads the settings: `{ client, how, receiptsDir, model, notes }`, where `client` holds the options of `new R0()`. */
@@ -16,7 +16,7 @@ export function readConfig(env = process.env) {
   const keyFile = get('R0_PRIVATE_KEY_FILE'), keyText = get('R0_PRIVATE_KEY'), credits = get('R0_CREDITS'), creditsFile = get('R0_CREDITS_FILE'), code = get('R0_CODE');
   if ([keyFile, keyText, credits, code].filter(Boolean).length > 1) throw new ConfigError('set only one of R0_PRIVATE_KEY_FILE, R0_PRIVATE_KEY, R0_CODE and R0_CREDITS');
   const client = {};
-  let how;
+  let how, maxUsd;
   if (keyFile || keyText) {
     let k = keyText;
     if (keyFile) {
@@ -26,7 +26,17 @@ export function readConfig(env = process.env) {
     }
     if (!/^(0x)?[0-9a-fA-F]{64}$/.test(k)) throw new ConfigError('the wallet key must be 64 hex characters, with or without 0x (a Base Sepolia test wallet)');
     client.privateKey = k.startsWith('0x') ? k : '0x' + k;
-    how = 'credits bought with test USDC on Base Sepolia';
+    // X402-mainnet: real USDC on Base only when named; every tool that can pay then says so in its title and description
+    const net = get('R0_NETWORK') ?? 'base-sepolia';
+    if (net !== 'base-sepolia' && net !== 'base') throw new ConfigError('R0_NETWORK must be base-sepolia (test USDC, the default) or base (real USDC on Base)');
+    if (net === 'base') client.network = 'base';
+    // review: a local cap on real USDC the paid tools may spend per UTC day (MCP clients may approve tools by themselves)
+    const cap = get('R0_MAX_USD_PER_DAY');
+    if (cap !== undefined && !(Number(cap) >= 0 && Number(cap) <= 100)) throw new ConfigError('R0_MAX_USD_PER_DAY must be a number from 0 to 100');
+    if (net === 'base') maxUsd = cap === undefined ? 1 : Number(cap);
+    how = net === 'base' ? 'credits and paid tools bought with REAL USDC on Base (mainnet) from the wallet set for this server' : 'credits bought with test USDC on Base Sepolia';
+  } else if (get('R0_NETWORK') && get('R0_NETWORK') !== 'base-sepolia') {
+    throw new ConfigError('R0_NETWORK applies to a wallet key (R0_PRIVATE_KEY_FILE) only');
   } else if (code) {
     if (!/^\s*r0c[-\s]*([a-z2-7][-\s]*){26}$/i.test(code)) throw new ConfigError('R0_CODE must be a credit code from r0: r0c- and 26 letters and digits');
     client.code = code;
@@ -53,5 +63,5 @@ export function readConfig(env = process.env) {
     client[o] = v.replace(/\/+$/, '');
   }
   const dir = get('R0_RECEIPTS_DIR');
-  return { client, how, notes, model: get('R0_MODEL'), receiptsDir: dir ? home(dir) : undefined };
+  return { client, how, notes, model: get('R0_MODEL'), receiptsDir: dir ? home(dir) : undefined, ...(maxUsd !== undefined ? { maxUsd } : {}) };
 }

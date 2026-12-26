@@ -41,7 +41,7 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 
 **Claude Code.** `claude mcp add r0 -- npx -y @r0computer/mcp`
 
-`npx` takes the newest version each time it has none stored. To stay on one version, write `@r0computer/mcp@0.1.3`.
+`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.12`. An old version can refuse models that r0 lists later.
 
 ## Tools
 
@@ -52,6 +52,16 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 | `check_receipt` | Checks a receipt, by its hash or its JSON: signatures, conversation, and the record on Base (Base Sepolia for receipts anchored until 2026-12-21). |
 
 The model sees only what is in the call: no earlier messages and no files.
+
+With `R0_PRIVATE_KEY_FILE` set, three paid tools appear. Each pays once from that test wallet with test USDC on Base
+Sepolia (test network only); r0 settles only a finished result, and the SDK checks the price and r0's address before
+signing and the result after. Your MCP client asks you before each call.
+
+| Tool | What it does |
+|---|---|
+| `buy_check` | 0.01: a machine check of a model's enclave signed by r0, every check repeated here from its evidence. |
+| `notarize` | 0.01: a timestamp on Base for one 32-byte `hash` made on your side; the note at once, the proof after the next hourly batch. |
+| `chain_report` | 0.05: a short report on one Base `address`: facts at one block, text by a verified open model, its receipt checked here. |
 
 ## Settings
 
@@ -65,6 +75,8 @@ Environment variables, in an `"env": { ... }` block next to `"args"`:
 | `R0_CODE` | A credit code from r0 (`r0c-...`), claimed once into `R0_CREDITS_FILE`; the credits are ordinary blind credits r0 cannot link to the code. |
 | `R0_CREDITS_FILE` | Where unspent credits are kept (default `~/.r0/mcp-credits.json`). Without a wallet key, only these are spent. |
 | `R0_MODEL` | The model `ask` uses when none is named. |
+| `R0_NETWORK` | With a wallet key only. `base-sepolia` (default): test USDC. `base` (soon: r0 does not sell for real money yet): **real USDC on Base**; every tool that can pay then says so in its title and description. |
+| `R0_MAX_USD_PER_DAY` | With `R0_NETWORK=base`: the most real USDC the paid tools may spend per UTC day on this computer (default `1`); a tool call over it is refused before anything is signed. Credit packs bought by `ask` stay under r0's own limits. |
 | `R0_STRICT` | `1`: refuse when a check only warns, too. |
 | `R0_RECEIPTS_DIR` | Save every receipt in this folder. Receipts contain the conversation, so they are otherwise kept in memory until the server stops. |
 | `R0_RELAY_URL` | Send through someone else's relay. |

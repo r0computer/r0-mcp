@@ -73,6 +73,11 @@ test('a failed check says that nothing was sent; other errors say so plainly; a 
   const v = await no.call('list_models', { model: 'm' }); assert.equal(v.isError, true); assert.match(no.text(v), /NOT verified[\s\S]*FAIL/);
   const down = await connect(fake({ create: async () => { throw new R0Error('r0 could not be reached', 'r0_error'); } }).r0);
   const d = await down.call('ask', { prompt: 'x' }); assert.equal(d.isError, true); assert.ok(!down.text(d).includes('Nothing was sent'));
+  assert.ok(!down.text(d).includes('R0_CODE'));
+  // NIGHT-4a: free credits used up: where a code or a wallet goes in an MCP client.
+  const free = await connect(fake({ create: async () => { throw new R0Error("Today's free credits are used up. They reset at 00:00 UTC. You can also use a code or buy credits. Nothing was sent. To go on now, pass the `code` option (a credit code, r0c-...) or a Base Sepolia test `privateKey` instead of `free: true`: https://docs.r0.computer/build.html#options", 'r0_error', 429); } }).r0);
+  const ft = free.text(await free.call('ask', { prompt: 'x' })); assert.ok(!ft.includes('privateKey'), ft);
+  assert.match(ft, /used up\..*Nothing was sent\. To go on now, put a credit code \(R0_CODE=r0c-.*R0_PRIVATE_KEY_FILE.*"env" block.*mcp\.html#settings$/);
   const cut = await connect(fake({ create: async () => ({ model: 'm', choices: [{ message: { content: 'a' }, finish_reason: 'length' }], r0: { verification: { state: 'degraded' } } }) }).r0);
   assert.match(cut.text(await cut.call('ask', { prompt: 'x' })), /partly verified.*cut off.*No receipt/);
 });
@@ -93,8 +98,68 @@ test('receipts reach the disk only when a folder is set, privately, and are foun
   assert.equal(receiptBook().put(receipt), undefined); assert.equal(receiptBook().get(receipt.receiptHash), undefined);
   assert.equal(a.put({ receiptHash: '../../x' }), undefined);
 });
+test('NIGHT-4a: the README pins the current version in its example', () => {
+  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.deepEqual([...readme.matchAll(/@r0computer\/mcp@(\d+\.\d+\.\d+)/g)].map((m) => m[1]), [pkg.version]);
+});
 test('package.json and the registry entry agree', () => {
   assert.equal(entry.name, pkg.mcpName); assert.equal(entry.version, pkg.version); assert.equal(entry.packages[0].version, pkg.version); assert.equal(entry.packages[0].identifier, pkg.name);
   assert.ok(entry.description.length <= 100); for (const v of entry.packages[0].environmentVariables) assert.doesNotThrow(() => readConfig({ [v.name]: '' }));
   for (const v of Object.values(pkg.dependencies)) assert.match(v, /^\d+\.\d+\.\d+$/);
+});
+
+test('X402-live: paid tools only with a test wallet key; each says what it paid and what was checked', async () => {
+  const pay = { network: 'eip155:84532', testNetwork: true, tx: '0x' + 'aa'.repeat(32) };
+  const calls = [];
+  const { r0 } = fake();
+  r0.paid = {
+    check: async (m) => { calls.push(['check', m]); return { result: { check: { input: { model: m, provider: 'p' }, result: { state: 'verified', passed: 12, warnings: 0, notChecked: 4, failed: 0 }, checkedAt: 'now' } }, verdict: { ok: true, signature: true, mismatches: [] }, payment: pay }; },
+    notary: async (h) => { calls.push(['notary', h]); return { result: { note: { hash: h, receivedAt: 't', batchDue: 'soon', proofUrl: 'https://app.r0.computer/api/notary/proof?hash=' + h }, signature: {} }, status: { noteValid: true }, payment: pay }; },
+    report: async (a) => { calls.push(['report', a]); return { result: { report: { text: 'A token.', facts: { block: 7 }, model: 'm', provider: 'p' }, receipt }, verdict: { ok: false }, payment: pay }; },
+  };
+  const free = await connect(r0);
+  assert.deepEqual((await free.c.listTools()).tools.map((t) => t.name), ['ask', 'list_models', 'check_receipt']);
+  const { c, call, text } = await connect(r0, { paid: true });
+  const tools = (await c.listTools()).tools;
+  assert.deepEqual(tools.map((t) => t.name), ['ask', 'list_models', 'check_receipt', 'buy_check', 'notarize', 'chain_report']);
+  for (const t of tools.slice(3)) { assert.match(t.description, /test USDC on Base Sepolia/); assert.equal(t.annotations.readOnlyHint, false); }
+  assert.match(text(await call('buy_check', { model: 'm/one' })), /verified \(12 passed[^]*same outcome[^]*transaction 0xaa/);
+  const h = '0x' + 'cd'.repeat(32);
+  assert.match(text(await call('notarize', { hash: h })), /signature valid; batch on Base due about soon/);
+  assert.equal((await call('notarize', { hash: '0x12' })).isError, true);
+  const rep = await call('chain_report', { address: '0x' + '22'.repeat(20) });
+  assert.equal(rep.isError, true); assert.match(text(rep), /does NOT check out/);
+  assert.deepEqual(calls.map((x) => x[0]), ['check', 'notary', 'report']);
+});
+
+test('X402-mainnet: R0_NETWORK=base only with a wallet key; then ask and every paid tool say real USDC on Base before they are called', async () => {
+  assert.equal(readConfig({ R0_PRIVATE_KEY: KEY }).client.network, undefined);
+  assert.equal(readConfig({ R0_PRIVATE_KEY: KEY, R0_NETWORK: 'base-sepolia' }).client.network, undefined);
+  const m = readConfig({ R0_PRIVATE_KEY: KEY, R0_NETWORK: 'base' });
+  assert.equal(m.client.network, 'base'); assert.match(m.how, /REAL USDC on Base \(mainnet\)/); assert.deepEqual(m.notes, []);
+  new R0(m.client); // the client accepts it
+  for (const bad of [{ R0_PRIVATE_KEY: KEY, R0_NETWORK: 'mainnet' }, { R0_NETWORK: 'base' }, { R0_CODE: 'r0c-ABCDEFGHJKMNPQRSTVWXYZ2345', R0_NETWORK: 'base' }]) assert.throws(() => readConfig(bad), ConfigError);
+  const { r0 } = fake();
+  const pay = { network: 'eip155:8453', testNetwork: false, tx: '0x' + 'bb'.repeat(32) };
+  r0.paid = { notary: async (h) => ({ result: { note: { hash: h, receivedAt: 't', batchDue: 'soon', proofUrl: 'u' }, signature: {} }, status: { noteValid: true }, payment: pay }), check: async () => { throw new Error('x'); }, report: async () => { throw new Error('x'); } };
+  let spent = 0; const spend = { spent: () => spent, add: (u) => { spent += u; } };
+  const { c, call, text } = await connect(r0, { paid: 'main', spend, maxUsd: 0.015 });
+  const tools = (await c.listTools()).tools;
+  const ask = tools.find((t) => t.name === 'ask');
+  assert.match(ask.title, /real USDC on Base/); assert.match(ask.description, /REAL USDC on Base \(mainnet\)[^]*real money/);
+  for (const t of tools.slice(3)) { assert.match(t.title, /real USDC on Base\)$/); assert.match(t.description, /REAL USDC on Base \(mainnet\): real money/); assert.doesNotMatch(t.title + t.description, /test USDC/); }
+  assert.match(text(await call('notarize', { hash: '0x' + 'cd'.repeat(32) })), /Paid with real USDC on Base, transaction 0xbb/);
+  // the local daily cap: 0.01 spent, the next 0.01 would pass 0.015, so it is refused before anything is signed
+  let paidCalls = 0; const n0 = r0.paid.notary; r0.paid.notary = async (h) => { paidCalls++; return n0(h); };
+  const over = await call('notarize', { hash: '0x' + 'ce'.repeat(32) });
+  assert.equal(over.isError, true); assert.match(text(over), /at most 0\.015 USD of real USDC per UTC day[^]*Nothing was signed/);
+  assert.equal(paidCalls, 0); assert.equal(spent, 0.01);
+  assert.equal(readConfig({ R0_PRIVATE_KEY: KEY, R0_NETWORK: 'base' }).maxUsd, 1);
+  assert.equal(readConfig({ R0_PRIVATE_KEY: KEY, R0_NETWORK: 'base', R0_MAX_USD_PER_DAY: '0.2' }).maxUsd, 0.2);
+  assert.throws(() => readConfig({ R0_PRIVATE_KEY: KEY, R0_NETWORK: 'base', R0_MAX_USD_PER_DAY: 'lots' }), ConfigError);
+  // test mode keeps its labels, and ask says nothing about real money there
+  const t = await connect(r0, { paid: 'test', spend: { spent: () => 99, add: () => { throw new Error('test mode must not count'); } } });
+  const tt = (await t.c.listTools()).tools;
+  assert.doesNotMatch(tt.find((x) => x.name === 'ask').description, /REAL/);
+  for (const x of tt.slice(3)) assert.match(x.title, /test USDC\)$/);
 });

@@ -1,3 +1,4 @@
+import os from 'node:os';
 // The three tools. Everything that protects the text happens in @r0computer/sdk, in this process: it checks the model's
 // enclave and r0's public key log, encrypts the question to the enclave, and sends nothing when a check fails.
 import fs from 'node:fs';
@@ -15,7 +16,10 @@ const MARK = { pass: 'PASS', fail: 'FAIL', warn: 'NOTE', skip: 'SKIPPED' };
 const lines = (checks) => checks.map((c) => `${MARK[c.status] ?? c.status}  ${c.label}${c.status !== 'pass' && c.detail ? `: ${c.detail}` : ''}`).join('\n');
 const why = (e) => (e?.type === 'r0_verification_failed'
   ? `Nothing was sent. A check did not pass: ${e.message.replace(/^not sent: /, '')}`
-  : `r0 could not do this: ${e?.message ?? 'unknown error'}`);
+  : `r0 could not do this: ${e?.status === 429 ? String(e.message).replace(SDK_HINT, '') + FREE_HINT : e?.message ?? 'unknown error'}`);
+const SDK_HINT = / To go on now, pass the `code` option[^]*$/; // the SDK's own words name its options, not this server's settings
+/** NIGHT-4a: the free tier's words say "use a code or buy credits"; here is where that goes in an MCP client. */
+export const FREE_HINT = ' To go on now, put a credit code (R0_CODE=r0c-...) or a Base Sepolia test wallet key file (R0_PRIVATE_KEY_FILE) in the "env" block of this server in your MCP client\'s settings, then restart the client: https://docs.r0.computer/mcp.html#settings';
 
 /** Receipts of this session, and in a folder if one is set. They hold the conversation, so the folder is opt-in. */
 export function receiptBook(dir) {
@@ -40,7 +44,13 @@ export function receiptBook(dir) {
 }
 
 /** An MCP server around an r0 client (`new R0(...)` from @r0computer/sdk). */
-export function createServer({ r0, version, receipts = receiptBook(), model: preset, log = () => {} }) {
+/** Review: what the paid tools spent in real USDC today, kept in a small file (mode 600). */
+export function spendBook(file = path.join(os.homedir(), '.r0', 'mcp-real-usd.json')) {
+  const day = () => new Date().toISOString().slice(0, 10);
+  const read = () => { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j.day === day() ? Number(j.usd) || 0 : 0; } catch { return 0; } };
+  return { spent: read, add(usd) { const v = Math.round((read() + usd) * 1e6) / 1e6; fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); fs.writeFileSync(file, JSON.stringify({ day: day(), usd: v }), { mode: 0o600 }); } };
+}
+export function createServer({ r0, version, receipts = receiptBook(), model: preset, log = () => {}, paid = false, maxUsd = 1, spend = spendBook() }) {
   const server = new McpServer(
     { name: 'r0', title: 'r0: verifiable privacy for AI', version, websiteUrl: 'https://docs.r0.computer/mcp.html' },
     { instructions: 'ask sends a prompt to an open model in sealed hardware that is checked on this computer first; the prompt is encrypted to that hardware. list_models shows the models and can run a fresh check of one. check_receipt checks the signed receipt of an answer.' });
@@ -52,9 +62,11 @@ export function createServer({ r0, version, receipts = receiptBook(), model: pre
     return res;
   });
 
+  // X402-mainnet: with a wallet on Base mainnet, ask buys its credit packs with real USDC; it says so before it is called
+  const REAL = paid === 'main' ? ' When the credits run out, it buys a pack with REAL USDC on Base (mainnet) from the wallet set for this server (0.10 USDC for 100 credits): real money.' : '';
   tool('ask', {
-    title: 'Ask an open model in verified hardware',
-    description: 'Sends a prompt to an open AI model that runs in a hardware enclave (Intel TDX or AMD SEV-SNP with NVIDIA confidential GPUs). This computer first checks the enclave\'s hardware report, then encrypts the prompt to it; r0 and the hardware\'s operator cannot read it. Nothing is sent if a check fails. The model sees only what is in this call: no earlier messages, no files. Returns the answer and the hash of its signed receipt.',
+    title: paid === 'main' ? 'Ask an open model in verified hardware (pays with real USDC on Base)' : 'Ask an open model in verified hardware',
+    description: 'Sends a prompt to an open AI model that runs in a hardware enclave (Intel TDX or AMD SEV-SNP with NVIDIA confidential GPUs). This computer first checks the enclave\'s hardware report, then encrypts the prompt to it; r0 and the hardware\'s operator cannot read it. Nothing is sent if a check fails. The model sees only what is in this call: no earlier messages, no files. Returns the answer and the hash of its signed receipt.' + REAL,
     inputSchema: z.object({
       prompt: z.string().trim().min(1).max(400_000).describe('The full question, with all the context the model needs.'),
       model: z.string().min(1).max(200).optional().describe(`A model id from list_models. Default: ${preset ?? 'the cheapest one'}.`),
@@ -114,5 +126,54 @@ export function createServer({ r0, version, receipts = receiptBook(), model: pre
     const t = `${res.ok ? 'The receipt checks out.' : 'The receipt does NOT check out.'}\n${lines(res.checks)}${res.explorer ? `\n${res.explorer}` : ''}`;
     return res.ok ? ok(t) : failed(t);
   });
+  // X402-live: r0's paid jobs, only when this server was given a test wallet key (R0_PRIVATE_KEY_FILE). Each call pays
+  // once from that wallet with test USDC on Base Sepolia; the SDK checks the price and r0's address before signing and
+  // checks the result after. MCP clients ask the user before each tool call.
+  if (paid && r0.paid) {
+    const main = paid === 'main', unit = main ? 'real USDC on Base' : 'test USDC';
+    // review: in real-USDC mode a local daily cap (R0_MAX_USD_PER_DAY, default 1) refuses before anything is signed
+    const budget = async (usd, go) => {
+      if (main && spend.spent() + usd > maxUsd + 1e-9) return failed(`Not paid: this server may spend at most ${maxUsd} USD of real USDC per UTC day (R0_MAX_USD_PER_DAY); ${spend.spent()} spent today. Nothing was signed.`);
+      const out = await go();
+      if (main) try { spend.add(usd); } catch { /* the cap file could not be written */ }
+      return out;
+    };
+    const PAID = main ? ' Paid once from the wallet set for this server, with REAL USDC on Base (mainnet): real money. r0 settles only a finished result; a refused one costs nothing.'
+      : ' Paid once from the test wallet set for this server, with test USDC on Base Sepolia (test network). r0 settles only a finished result; a refused one costs nothing.';
+    const paidLine = (p) => `Paid ${p.testNetwork ? 'with test USDC on Base Sepolia' : 'with real USDC on Base'}${p.tx ? `, transaction ${p.tx}` : ''}.`;
+    tool('buy_check', {
+      title: `Buy a signed check of a model's enclave (0.01 ${unit})`,
+      description: 'Buys one machine check of an AI model\'s enclave from r0 (x402): every hardware check with its raw evidence, signed by r0, on a nonce made on this computer. Every check is then repeated here, offline, from that evidence.' + PAID,
+      inputSchema: z.object({ model: z.string().min(1).max(200).describe('A model id from list_models.'), full: z.boolean().optional().describe('Also return the whole signed check as JSON (large: it holds the raw evidence).') }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    }, async ({ model, full }) => budget(0.01, async () => {
+      const r = await r0.paid.check(model), c = r.result.check;
+      const t = `${c.input.model} at ${c.input.provider}: ${c.result.state} (${c.result.passed} passed, ${c.result.warnings} warnings, ${c.result.notChecked} not checked, ${c.result.failed} failed), checked by r0 at ${c.checkedAt}.\n`
+        + `${r.verdict.ok ? 'r0\'s signature is valid and every check repeated here gives the same outcome.' : `Do NOT rely on it: ${r.verdict.signature ? '' : 'the signature is not valid. '}${r.verdict.mismatches.join('; ')}`}\n${paidLine(r.payment)}`;
+      return r.verdict.ok ? ok(t, ...(full ? [JSON.stringify(r.result)] : [])) : failed(t);
+    }));
+    tool('notarize', {
+      title: `Timestamp a hash on Base (0.01 ${unit})`,
+      description: 'Buys a timestamp for one 32-byte hash (for example the SHA-256 of a file, made on this side; only the hash is sent). Returns a note signed by r0 at once; the hash goes into r0\'s next hourly batch on Base, after which r0 verify-notary shows the transaction. It proves the hash existed by that time, not who made the work or that it is good.' + PAID,
+      inputSchema: z.object({ hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).describe('0x and 64 hex characters.') }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    }, async ({ hash }) => budget(0.01, async () => {
+      const r = await r0.paid.notary(hash), n = r.result.note;
+      const t = `Note for ${n.hash}: received by r0 at ${n.receivedAt} (r0's clock), ${r.status.noteValid ? 'signature valid' : 'signature NOT valid'}; batch on Base due about ${n.batchDue}. Proof later: ${n.proofUrl}\n${paidLine(r.payment)}`;
+      return r.status.noteValid ? ok(t, JSON.stringify(r.result)) : failed(t);
+    }));
+    tool('chain_report', {
+      title: `Buy a short report on a Base address (0.05 ${unit})`,
+      description: 'Buys a short report on one Base contract, token or account: facts read by code from a public Base node at one block, and a text written from those facts by an open model in verified hardware, with its receipt (checked here). No price, no advice, no "safe" verdict. The receipt proves model, hardware and unchanged text, not that the report is right.' + PAID,
+      inputSchema: z.object({ address: z.string().regex(/^0x[0-9a-fA-F]{40}$/).describe('0x and 40 hex characters.') }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    }, async ({ address }) => budget(0.05, async () => {
+      const r = await r0.paid.report(address), x = r.result.report;
+      let saved = '';
+      try { const f = receipts.put(r.result.receipt); if (f) saved = ` Receipt saved to ${f}.`; } catch { saved = ''; }
+      const t = `${x.text}\n\nFacts read at block ${x.facts.block} on Base; text by ${x.model} at ${x.provider}. ${r.verdict.ok ? 'The receipt is valid and covers exactly these facts and this text.' : 'The receipt does NOT check out: do not rely on this report.'} Receipt ${r.result.receipt.receiptHash}.${saved}\n${paidLine(r.payment)}`;
+      return r.verdict.ok ? ok(t) : failed(t);
+    }));
+  }
   return server;
 }
