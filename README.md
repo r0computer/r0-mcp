@@ -4,7 +4,7 @@ An MCP server that lets Claude Desktop, Cursor, VS Code and other MCP clients as
 runs on your computer. Before a prompt leaves, it checks the hardware report of the model's enclave and r0's public key
 log, and encrypts the prompt to that enclave. If a check fails, nothing is sent. Answers come with a signed receipt.
 
-Status: test network. Payment uses test USDC on Base Sepolia, which has no value.
+Status: payment uses test USDC on Base Sepolia (the default; it has no value), or real USDC on Base with `R0_NETWORK=base` (r0 sells for real USDC on Base since 26 December 2026).
 
 **What it does not hide.** Your MCP client's own AI writes the prompt and reads the answer, so the company behind that
 AI sees both. r0 and the operator of the model's hardware do not. If nobody else may see a conversation, use
@@ -41,7 +41,7 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 
 **Claude Code.** `claude mcp add r0 -- npx -y @r0computer/mcp`
 
-`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.14`. An old version can refuse models that r0 lists later.
+`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.15`. An old version can refuse models that r0 lists later.
 
 ## Tools
 
@@ -53,8 +53,8 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 
 The model sees only what is in the call: no earlier messages and no files.
 
-With `R0_PRIVATE_KEY_FILE` set, three paid tools appear. Each pays once from that test wallet with test USDC on Base
-Sepolia (test network only); r0 settles only a finished result, and the SDK checks the price and r0's address before
+With `R0_PRIVATE_KEY_FILE` set, three paid tools appear. Each pays once from that wallet: test USDC on Base
+Sepolia by default, real USDC on Base with `R0_NETWORK=base`; r0 settles only a finished result, and the SDK checks the price and r0's address before
 signing and the result after. Your MCP client asks you before each call.
 
 | Tool | What it does |
@@ -75,7 +75,7 @@ Environment variables, in an `"env": { ... }` block next to `"args"`:
 | `R0_CODE` | A credit code from r0 (`r0c-...`), claimed once into `R0_CREDITS_FILE`; the credits are ordinary blind credits r0 cannot link to the code. |
 | `R0_CREDITS_FILE` | Where unspent credits are kept (default `~/.r0/mcp-credits.json`). Without a wallet key, only these are spent. |
 | `R0_MODEL` | The model `ask` uses when none is named. |
-| `R0_NETWORK` | With a wallet key only. `base-sepolia` (default): test USDC. `base` (soon: r0 does not sell for real money yet): **real USDC on Base**; every tool that can pay then says so in its title and description. |
+| `R0_NETWORK` | With a wallet key only. `base-sepolia` (default): test USDC. `base`: **real USDC on Base** (sold since 26 December 2026); every tool that can pay then says so in its title and description. |
 | `R0_MAX_USD_PER_DAY` | With `R0_NETWORK=base`: the most real USDC the paid tools may spend per UTC day on this computer (default `1`); a tool call over it is refused before anything is signed. Credit packs bought by `ask` stay under r0's own limits. |
 | `R0_STRICT` | `1`: refuse when a check only warns, too. |
 | `R0_RECEIPTS_DIR` | Save every receipt in this folder. Receipts contain the conversation, so they are otherwise kept in memory until the server stops. |
@@ -84,7 +84,7 @@ Environment variables, in an `"env": { ... }` block next to `"args"`:
 
 With a wallet key, the AI in your client can spend your credits by calling `ask`, and new packs are then bought without
 asking you. Use a test wallet that holds only what you want to spend, and keep your client's confirmation for tool calls
-on. The server signs USDC authorizations for credit packs on Base Sepolia and nothing else.
+on. The server signs USDC authorizations for credit packs on Base Sepolia (or on Base with `R0_NETWORK=base`) and nothing else.
 
 ## Limits
 

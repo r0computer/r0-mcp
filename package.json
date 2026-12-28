@@ -1,6 +1,6 @@
 {
   "name": "@r0computer/mcp",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "mcpName": "io.github.r0computer/r0-mcp",
   "description": "MCP server that asks open AI models in verified hardware. Checks the enclave and encrypts on your machine; answers come with signed receipts.",
   "type": "module",
