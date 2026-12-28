@@ -41,7 +41,7 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 
 **Claude Code.** `claude mcp add r0 -- npx -y @r0computer/mcp`
 
-`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.15`. An old version can refuse models that r0 lists later.
+`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.16`. An old version can refuse models that r0 lists later.
 
 ## Tools
 
@@ -60,7 +60,7 @@ signing and the result after. Your MCP client asks you before each call.
 | Tool | What it does |
 |---|---|
 | `buy_check` | 0.01: a machine check of a model's enclave signed by r0, every check repeated here from its evidence. |
-| `notarize` | 0.01: a timestamp on Base for one 32-byte `hash` made on your side; the note at once, the proof after the next hourly batch. |
+| `notarize` | 0.01: a timestamp on Base for one 32-byte `hash` made on your side; the note at once, the proof after the next batch (usually within a minute). |
 | `chain_report` | 0.05: a short report on one Base `address`: facts at one block, text by a verified open model, its receipt checked here. |
 
 ## Settings
@@ -92,7 +92,7 @@ on. The server signs USDC authorizations for credit packs on Base Sepolia (or on
 - A hardware check shows which code and chip run the model. It does not make the answer correct.
 - r0 runs both its relay and its gateway today. Neither can read a prompt, but you trust r0 not to combine what they
   record about your address and your use. `R0_RELAY_URL` avoids that.
-- A new receipt is recorded onchain in the next batch, about once an hour.
+- A new receipt is recorded onchain in the next batch, usually within a minute.
 - Starting it with `npx` means trusting the package registry for this code. The SHA-256 of the SDK files inside is in
   r0's public key log: see [the SDK](https://www.npmjs.com/package/@r0computer/sdk).
 

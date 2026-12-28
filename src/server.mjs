@@ -111,7 +111,7 @@ export function createServer({ r0, version, receipts = receiptBook(), model: pre
 
   tool('check_receipt', {
     title: 'Check a receipt',
-    description: 'Checks an r0 receipt on this computer: r0\'s signatures (classic and post-quantum), the enclave\'s signature, that the conversation matches, and its record on Base (Base Sepolia for receipts recorded until 2026-12-21). A new receipt is recorded onchain about once an hour, so that one check may still be open.',
+    description: 'Checks an r0 receipt on this computer: r0\'s signatures (classic and post-quantum), the enclave\'s signature, that the conversation matches, and its record on Base (Base Sepolia for receipts recorded until 2026-12-21). A new receipt is usually recorded onchain within a minute, so that one check may still be open.',
     inputSchema: z.object({ receipt: z.union([z.string().min(1).max(4_000_000), z.record(z.string(), z.unknown())]).describe('The receipt\'s hash (0x...) if it came from ask, or the whole receipt as JSON.') }),
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async ({ receipt }) => {
@@ -154,7 +154,7 @@ export function createServer({ r0, version, receipts = receiptBook(), model: pre
     }));
     tool('notarize', {
       title: `Timestamp a hash on Base (0.01 ${unit})`,
-      description: 'Buys a timestamp for one 32-byte hash (for example the SHA-256 of a file, made on this side; only the hash is sent). Returns a note signed by r0 at once; the hash goes into r0\'s next hourly batch on Base, after which r0 verify-notary shows the transaction. It proves the hash existed by that time, not who made the work or that it is good.' + PAID,
+      description: 'Buys a timestamp for one 32-byte hash (for example the SHA-256 of a file, made on this side; only the hash is sent). Returns a note signed by r0 at once; the hash goes into r0\'s next batch on Base (usually within a minute), after which r0 verify-notary shows the transaction. It proves the hash existed by that time, not who made the work or that it is good.' + PAID,
       inputSchema: z.object({ hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).describe('0x and 64 hex characters.') }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     }, async ({ hash }) => budget(0.01, async () => {
