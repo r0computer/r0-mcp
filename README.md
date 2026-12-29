@@ -41,7 +41,7 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 
 **Claude Code.** `claude mcp add r0 -- npx -y @r0computer/mcp`
 
-`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.19`. An old version can refuse models that r0 lists later.
+`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.20`. An old version can refuse models that r0 lists later.
 
 ## Tools
 

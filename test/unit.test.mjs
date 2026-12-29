@@ -81,6 +81,20 @@ test('a failed check says that nothing was sent; other errors say so plainly; a 
   const cut = await connect(fake({ create: async () => ({ model: 'm', choices: [{ message: { content: 'a' }, finish_reason: 'length' }], r0: { verification: { state: 'degraded' } } }) }).r0);
   assert.match(cut.text(await cut.call('ask', { prompt: 'x' })), /partly verified.*cut off.*No receipt/);
 });
+test('NIGHT-4ah: a model r0 does not list is named with the closest listed ids, in ask and in list_models', async () => {
+  // the SDK's words for it (chat and models.verify alike)
+  const gone = (m) => { throw new R0Error(`r0 does not list that model now: r0 lists only models whose enclave passed its attestation check. See GET /v1/models (r0.models.list() in the SDK).${m === 'qwen3.6' ? ' Did you mean Qwen/Qwen3.6-35B-A3B-FP8 or chutes/Qwen/Qwen3.6-27B-TEE?' : ''}`, 'invalid_request_error', 404, 'model_not_found'); };
+  const f = fake({ create: async (p) => gone(p.model) }); f.r0.models.verify = async (m) => gone(m);
+  const { call, text } = await connect(f.r0);
+  for (const r of [await call('ask', { prompt: 'x', model: 'qwen3.6' }), await call('list_models', { model: 'qwen3.6' })]) {
+    assert.equal(r.isError, true);
+    assert.equal(text(r), 'r0 does not list that model now: it lists only models whose enclave passed its attestation check. Did you mean Qwen/Qwen3.6-35B-A3B-FP8 or chutes/Qwen/Qwen3.6-27B-TEE? list_models shows them all. Nothing was sent.');
+  }
+  const none = text(await call('list_models', { model: 'claude-opus' })); assert.doesNotMatch(none, /Did you mean|GET \/v1|SDK/); assert.match(none, /^r0 does not list that model now/);
+});
+test('APP-words: the server instructions name a hardware enclave, not sealed hardware', () => {
+  assert.doesNotMatch(fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8'), /sealed/i);
+});
 test('empty prompts are refused and stopping a call stops the request', async () => {
   let stopped = false;
   const { r0, seen } = fake({ create: (_p, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => { stopped = true; no(new Error('stopped')); })) });
@@ -162,4 +176,12 @@ test('X402-mainnet: R0_NETWORK=base only with a wallet key; then ask and every p
   const tt = (await t.c.listTools()).tools;
   assert.doesNotMatch(tt.find((x) => x.name === 'ask').description, /REAL/);
   for (const x of tt.slice(3)) assert.match(x.title, /test USDC\)$/);
+});
+test('NIGHT-4ai: max_tokens says the reasoning counts; an empty answer cut at the limit says why and what to do', async () => {
+  const { r0 } = fake({ create: () => ({ model: 'm/one', choices: [{ message: { content: '' }, finish_reason: 'length' }], r0: { verification: { state: 'verified', provider: 'p' }, receipt } }) });
+  const { c, call, text } = await connect(r0);
+  const ask = (await c.listTools()).tools.find((t) => t.name === 'ask');
+  assert.match(ask.inputSchema.properties.max_tokens.description, /reasoning/);
+  const t = text(await call('ask', { prompt: 'hi', max_tokens: 30 }));
+  assert.match(t, /no answer/i); assert.match(t, /hidden reasoning/); assert.match(t, /without max_tokens, or with 1000 or more/);
 });

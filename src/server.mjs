@@ -16,7 +16,13 @@ const MARK = { pass: 'PASS', fail: 'FAIL', warn: 'NOTE', skip: 'SKIPPED' };
 const lines = (checks) => checks.map((c) => `${MARK[c.status] ?? c.status}  ${c.label}${c.status !== 'pass' && c.detail ? `: ${c.detail}` : ''}`).join('\n');
 const why = (e) => (e?.type === 'r0_verification_failed'
   ? `Nothing was sent. A check did not pass: ${e.message.replace(/^not sent: /, '')}`
+  : e?.code === 'model_not_found' ? notListed(e.message)
   : `r0 could not do this: ${e?.status === 429 ? String(e.message).replace(SDK_HINT, '') + FREE_HINT : e?.message ?? 'unknown error'}`);
+/** NIGHT-4ah: a model id r0 does not list (the SDK's model_not_found), with the closest listed ids it names. */
+export const notListed = (m) => {
+  const near = /Did you mean (.+)\?$/.exec(String(m))?.[1];
+  return `r0 does not list that model now: it lists only models whose enclave passed its attestation check.${near ? ` Did you mean ${near}?` : ''} list_models shows them all. Nothing was sent.`;
+};
 const SDK_HINT = / To go on now, pass the `code` option[^]*$/; // the SDK's own words name its options, not this server's settings
 /** NIGHT-4a: the free tier's words say "use a code or buy credits"; here is where that goes in an MCP client. */
 export const FREE_HINT = ' To go on now, put a credit code (R0_CODE=r0c-...) or a Base Sepolia test wallet key file (R0_PRIVATE_KEY_FILE) in the "env" block of this server in your MCP client\'s settings, then restart the client: https://docs.r0.computer/mcp.html#settings';
@@ -53,7 +59,7 @@ export function spendBook(file = path.join(os.homedir(), '.r0', 'mcp-real-usd.js
 export function createServer({ r0, version, receipts = receiptBook(), model: preset, log = () => {}, paid = false, maxUsd = 1, spend = spendBook() }) {
   const server = new McpServer(
     { name: 'r0', title: 'r0: verifiable privacy for AI', version, websiteUrl: 'https://docs.r0.computer/mcp.html' },
-    { instructions: 'ask sends a prompt to an open model in sealed hardware that is checked on this computer first; the prompt is encrypted to that hardware. list_models shows the models and can run a fresh check of one. check_receipt checks the signed receipt of an answer.' });
+    { instructions: 'ask sends a prompt to an open model in a hardware enclave that is checked on this computer first; the prompt is encrypted to that enclave. list_models shows the models and can run a fresh check of one. check_receipt checks the signed receipt of an answer.' });
   const tool = (name, config, run) => server.registerTool(name, config, async (args, ctx) => {
     const t0 = Date.now();
     let res;
@@ -71,7 +77,7 @@ export function createServer({ r0, version, receipts = receiptBook(), model: pre
       prompt: z.string().trim().min(1).max(400_000).describe('The full question, with all the context the model needs.'),
       model: z.string().min(1).max(200).optional().describe(`A model id from list_models. Default: ${preset ?? 'the cheapest one'}.`),
       system: z.string().max(100_000).optional().describe('Instructions for the model.'),
-      max_tokens: z.number().int().positive().max(1_000_000).optional().describe('Longest answer, in tokens.'),
+      max_tokens: z.number().int().positive().max(1_000_000).optional().describe('Most tokens the model may write, its hidden reasoning included: reasoning models use several hundred before the answer, so under about 1000 can leave no answer. Leave it out unless you need a limit.'),
       full_receipt: z.boolean().optional().describe('Also return the whole receipt as JSON (about 13,000 characters plus the conversation). Usually not needed: check_receipt takes the hash.'),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -86,7 +92,7 @@ export function createServer({ r0, version, receipts = receiptBook(), model: pre
     if (receipt) { try { const f = receipts.put(receipt); if (f) saved = ` Saved to ${f}.`; } catch { saved = ' It could not be saved to R0_RECEIPTS_DIR.'; } }
     out.push([
       `r0: ${res.model}, ${STATE[v.state] ?? v.state}${v.provider ? ` at ${v.provider}` : ''}.`,
-      c.finish_reason === 'length' ? ' The answer was cut off at the length limit.' : '',
+      c.finish_reason === 'length' ? (c.message.content?.trim() ? ' The answer was cut off at the length limit (max_tokens).' : ' No answer: the model spent max_tokens on its hidden reasoning and was cut off before answering. Ask again without max_tokens, or with 1000 or more.') : '',
       receipt ? ` Receipt ${receipt.receiptHash}.${saved}` : ` ${res.r0.receipt_note ?? 'No receipt came with this answer.'}`,
     ].join(''));
     if (receipt && a.full_receipt) out.push(JSON.stringify(receipt));
