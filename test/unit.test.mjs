@@ -20,6 +20,10 @@ test('settings: free by default, one way to pay, blank and placeholder values ar
   assert.deepEqual(readConfig({ R0_CREDITS: 'a, b\nc' }).client.credits, ['a', 'b', 'c']);
   assert.deepEqual(readConfig({ R0_CREDITS_FILE: '~/c.json' }).client, { credits: true, creditsFile: path.join(os.homedir(), 'c.json') });
   assert.throws(() => readConfig({ R0_PRIVATE_KEY: KEY, R0_CREDITS: 'a' }), /only one/);
+  // NIGHT-46c: Base mainnet node set apart from the Base Sepolia one
+  assert.deepEqual(readConfig({ R0_RPC: 'https://sep.example/', R0_RPC_BASE: 'https://base.example' }).client, { free: true, rpc: 'https://sep.example', rpcBase: 'https://base.example' });
+  assert.deepEqual(readConfig({ R0_RPC_BASE: 'https://base.example' }).notes, []);
+  assert.throws(() => readConfig({ R0_RPC_BASE: 'http://base.example' }), /R0_RPC_BASE must start with https/);
   for (const bad of [{ R0_API: 'http://example.com' }, { R0_RELAY_URL: 'x' }, { R0_STRICT: 'maybe' }, { R0_PRIVATE_KEY_FILE: '/no/such' }]) assert.throws(() => readConfig(bad), ConfigError);
   assert.deepEqual(readConfig({ R0_STRIKT: '1' }).notes, ['unknown setting R0_STRIKT ignored']);
   for (const c of [{}, { R0_PRIVATE_KEY: KEY }, { R0_CREDITS_FILE: '/tmp/x' }]) new R0(readConfig(c).client); // the client accepts them

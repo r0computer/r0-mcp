@@ -5,7 +5,7 @@ import path from 'node:path';
 
 export class ConfigError extends Error {}
 const PAY = ['R0_PRIVATE_KEY_FILE', 'R0_PRIVATE_KEY', 'R0_CODE', 'R0_CREDITS', 'R0_CREDITS_FILE'];
-const KNOWN = new Set([...PAY, 'R0_STRICT', 'R0_RECEIPTS_DIR', 'R0_RELAY_URL', 'R0_RPC', 'R0_API', 'R0_MODEL', 'R0_NETWORK', 'R0_MAX_USD_PER_DAY']);
+const KNOWN = new Set([...PAY, 'R0_STRICT', 'R0_RECEIPTS_DIR', 'R0_RELAY_URL', 'R0_RPC', 'R0_RPC_BASE', 'R0_API', 'R0_MODEL', 'R0_NETWORK', 'R0_MAX_USD_PER_DAY']);
 const home = (p) => (p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
 
 /** Reads the settings: `{ client, how, receiptsDir, model, notes }`, where `client` holds the options of `new R0()`. */
@@ -55,7 +55,7 @@ export function readConfig(env = process.env) {
   const strict = get('R0_STRICT');
   if (strict && !/^(1|0|true|false)$/i.test(strict)) throw new ConfigError('R0_STRICT must be 1 or 0');
   if (strict && /^(1|true)$/i.test(strict)) client.strict = true;
-  for (const [k, o] of [['R0_RELAY_URL', 'relayUrl'], ['R0_RPC', 'rpc'], ['R0_API', 'api']]) {
+  for (const [k, o] of [['R0_RELAY_URL', 'relayUrl'], ['R0_RPC', 'rpc'], ['R0_RPC_BASE', 'rpcBase'], ['R0_API', 'api']]) {
     const v = get(k);
     if (!v) continue;
     let u; try { u = new URL(v); } catch { throw new ConfigError(`${k} is not a web address`); }

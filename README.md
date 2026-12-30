@@ -41,7 +41,7 @@ Restart Claude Desktop. If it cannot find `npx` on Windows, use `"command": "cmd
 
 **Claude Code.** `claude mcp add r0 -- npx -y @r0computer/mcp`
 
-`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.20`. An old version can refuse models that r0 lists later.
+`npx` takes the newest version each time it has none stored. To stay on one version, write it after the name, as in `@r0computer/mcp@0.1.21`. An old version can refuse models that r0 lists later.
 
 ## Tools
 
@@ -80,7 +80,8 @@ Environment variables, in an `"env": { ... }` block next to `"args"`:
 | `R0_STRICT` | `1`: refuse when a check only warns, too. |
 | `R0_RECEIPTS_DIR` | Save every receipt in this folder. Receipts contain the conversation, so they are otherwise kept in memory until the server stops. |
 | `R0_RELAY_URL` | Send through someone else's relay. |
-| `R0_RPC` | Another Base Sepolia node. |
+| `R0_RPC` | Another Base Sepolia node (test payments, receipts anchored until 2026-12-21). |
+| `R0_RPC_BASE` | Another Base node (payments with `R0_NETWORK=base`, receipts anchored since 2026-12-21, and the public second source r0's answers about the enclave relay are compared with; default mainnet.base.org). |
 
 With a wallet key, the AI in your client can spend your credits by calling `ask`, and new packs are then bought without
 asking you. Use a test wallet that holds only what you want to spend, and keep your client's confirmation for tool calls
